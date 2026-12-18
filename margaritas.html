@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>¡Tienes una misión especial!</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    [hidden] { display: none !important; }
+    html, body { margin: 0; height: 100%; background: #050914; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif; }
+    canvas { display: block; }
+
+    #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    #scene { position: relative; flex: 1; overflow: hidden; background: #050a24; }
+    #view { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* Letras de estado sobre la animación */
+    .hud { position: absolute; font: 11px/1.5 ui-monospace, Consolas, monospace; color: rgba(215,230,255,.78); letter-spacing: .04em; text-shadow: 0 0 6px rgba(0,0,40,.9); pointer-events: none; }
+    #hudL { left: 12px; bottom: 8px; }
+    #hudR { right: 12px; top: 8px; }
+    #hudL b { color: #fff; font-weight: 500; }
+
+    /* Frase arriba a la izquierda */
+    #frase {
+      position: absolute; top: clamp(14px, 4vh, 44px); left: clamp(16px, 3.5vw, 48px); max-width: min(440px, 52vw); pointer-events: none;
+      font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: clamp(15px, 2.6vh, 26px); line-height: 1.5; letter-spacing: .02em; color: #f4f8ff;
+      text-shadow: 0 0 14px rgba(120,170,255,.85), 0 1px 3px rgba(0,0,40,.95);
+      opacity: 0; transition: opacity 3.5s ease;
+    }
+    #frase.show { opacity: 1; }
+
+    #sound { position: fixed; right: 12px; bottom: 12px; z-index: 4; width: 38px; height: 38px; border-radius: 50%;
+      border: 1px solid rgba(150,190,255,.45); background: rgba(0,0,0,.35); color: #e8f0ff; font-size: 17px; cursor: pointer; }
+    #sound:hover { background: rgba(120,170,255,.2); }
+
+    /* ================= JUEGO DE PUNTERIA ================= */
+:root{--cream:#fff3e4;--blush:#f7c6d2;--rose:#e8708f;--red:#c4263b;--ink:#4a2230;--gold:#e5a826;
+--px:'Press Start 2P','Courier New',monospace;--hand:'Caveat','Segoe Script','Brush Script MT',cursive}
+
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.pix{background:var(--cream);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--rose),6px 6px 0 4px var(--ink)}
+.hero{padding:26px 18px;text-align:center}
+.hero .hearts{color:var(--red);font-size:18px;letter-spacing:8px;margin-bottom:14px}
+.hero h1{font:400 clamp(16px,4.6vw,28px)/1.6 var(--px);color:var(--red);text-shadow:3px 3px 0 var(--blush)}
+.hero p{margin-top:14px;font-size:clamp(15px,3.6vw,18px);line-height:1.5}
+.ghud{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font:400 9px/1.6 var(--px);text-align:center}
+.ghud div{background:var(--cream);border:3px solid var(--ink);padding:8px 4px}
+.ghud b{display:block;color:var(--red);font-weight:400;font-size:13px}
+.bar{height:22px;border:4px solid var(--ink);background:var(--cream);position:relative;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--rose),var(--red));transition:width .35s steps(8)}
+.bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 14px,rgba(74,34,48,.25) 14px 16px)}
+.arena{position:relative;height:min(62vh,460px);min-height:320px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+cursor:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%23c4263b' stroke-width='2'/><path d='M16 2v8M16 22v8M2 16h8M22 16h8' stroke='%23c4263b' stroke-width='2'/></svg>") 16 16,crosshair;
+background:linear-gradient(rgba(255,243,228,.0),rgba(255,243,228,.0)),repeating-conic-gradient(#ffe9ee 0 25%,#fff3e4 0 50%) 0 0/36px 36px}
+.target{position:absolute;border:0;padding:0;border-radius:50%;cursor:inherit;
+background:radial-gradient(circle,var(--red) 0 24%,var(--cream) 24% 42%,var(--rose) 42% 62%,var(--cream) 62% 80%,var(--red) 80% 100%);
+box-shadow:0 0 0 3px var(--ink),0 6px 0 3px rgba(74,34,48,.25);animation:pop .25s ease-out,vanish .35s ease-in forwards;animation-delay:0s,var(--d)}
+.target::after{content:"♥";position:absolute;inset:0;display:grid;place-items:center;color:var(--cream);font-size:calc(var(--s)*.22)}
+.target.gold{background:radial-gradient(circle,var(--red) 0 24%,#fff3c4 24% 42%,var(--gold) 42% 62%,#fff3c4 62% 80%,var(--gold) 80% 100%)}
+.target.hit{animation:none;transform:scale(0);transition:transform .15s}
+@keyframes pop{from{transform:scale(0) rotate(-90deg)}to{transform:scale(1)}}
+@keyframes vanish{to{transform:scale(.2);opacity:0}}
+.spark,.plus,.ping{position:absolute;pointer-events:none}
+.spark{color:var(--red);animation:burst .75s ease-out forwards}
+@keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(.3) rotate(120deg);opacity:0}}
+.plus{font:400 13px var(--px);color:var(--red);text-shadow:2px 2px 0 var(--cream);animation:rise .8s ease-out forwards}
+@keyframes rise{to{transform:translateY(-44px);opacity:0}}
+.ping{width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid var(--rose);border-radius:50%;animation:pg .45s ease-out forwards}
+@keyframes pg{to{transform:scale(2.2);opacity:0}}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;background:rgba(255,243,228,.9);z-index:3}
+.overlay p{font-size:16px;line-height:1.5;max-width:420px}
+.btn{font:400 12px/1.6 var(--px);background:var(--red);color:var(--cream);border:4px solid var(--ink);padding:14px 18px;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.btn:focus-visible{outline:4px dashed var(--red);outline-offset:4px}
+.win{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:18px;background:rgba(255,236,240,.93)}
+.win.on{display:flex;animation:fade .5s}
+@keyframes fade{from{opacity:0}}
+.win h2{font:400 clamp(18px,5.4vw,34px)/1.6 var(--px);color:var(--red);text-shadow:3px 3px 0 var(--blush);animation:bounce 1s ease-in-out infinite}
+.win p{font-size:clamp(17px,4.4vw,22px);max-width:460px}
+@keyframes bounce{50%{transform:translateY(-8px) scale(1.03)}}
+canvas#cf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+    :where(#game,#game *,.win,.win *){box-sizing:border-box;margin:0}
+    #game{position:fixed;inset:0;z-index:10;overflow:auto;background:radial-gradient(circle at 20% 10%,#ffe3ea 0,transparent 45%),radial-gradient(circle at 85% 90%,#ffd9c9 0,transparent 40%),var(--blush);background-attachment:fixed;
+      color:var(--ink);font-family:Georgia,serif;-webkit-tap-highlight-color:transparent;
+      padding:max(18px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));transition:opacity 1.2s}
+    #game.out{opacity:0;pointer-events:none}
+    @media (prefers-reduced-motion:reduce){#game *,.win,.win *{animation-duration:.01s!important;transition-duration:.01s!important}}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="scene">
+      <canvas id="view"></canvas>
+      <div id="hudL" class="hud"></div>
+      <div id="hudR" class="hud"></div>
+      <div id="frase"></div>
+    </div>
+  </div>
+
+  <div id="game">
+  <main>
+  <section class="hero pix">
+    <div class="hearts" aria-hidden="true">♥ ♥ ♥</div>
+    <h1>¡Tienes una misión especial!</h1>
+    <p>Dispara a los objetivos y reúne <b id="meta-t">100</b> puntos. Si lo logras, una sorpresa te estará esperando.</p>
+  </section>
+
+  <div class="ghud" aria-live="polite">
+    <div>PUNTOS<b id="sc">0</b></div><div>ACIERTOS<b id="ht">0</b></div><div>PUNTERÍA<b id="ac">—</b></div>
+  </div>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pb"><i id="pf"></i></div>
+
+  <div class="arena pix" id="arena">
+    <div class="overlay" id="intro">
+      <p>Toca o haz clic en los objetivos antes de que desaparezcan. Los dorados valen el doble.</p>
+      <button class="btn" id="go">Comenzar misión</button>
+    </div>
+  </div>
+</main>
+  </div>
+
+  <div class="win" id="win" role="alert">
+  <h2>¡Lo lograste!</h2>
+  <p>Has desbloqueado tu recompensa</p>
+</div>
+<canvas id="cf"></canvas>
+
+  <button id="sound" title="Silenciar / activar sonido (M)" hidden>🔊</button>
+
+  <script>
+/*
+ * Pradera de margaritas de noche — JavaScript puro, sin librerías.
+ * Luna, nubes, pasto que se mece, margaritas, luciérnagas, estrella fugaz y letras sobre la imagen.
+ * Teclas (cuando ya se ve la pradera): R = repetir · M = sonido · S = guardar imagen
+ */
+(() => {
+  "use strict";
+
+  // ============ AJUSTES (lo único que necesitas tocar) ============
+  const FRASE   = "La belleza de esta noche sea siempre una invitación a caminar con fe, sabiendo que Aquel que cuenta las estrellas también guarda tu vida";   // frase de arriba a la izquierda (vacío = ninguna)
+  const MUSICA  = "musica2.mp3";      // archivo de audio junto a este HTML (vacío = sin música)
+  const VOLUMEN = 0.8;               // 0 a 1
+  const LETRAS  = true;              // efecto de letras sobre la imagen (false = más liviano)
+  const VELOCIDAD = 1;               // 1 = normal · 0.5 = más lento
+  // =================================================================
+
+  const $ = (id) => document.getElementById(id);
+  const view = $("view"), ctx = view.getContext("2d"), sceneEl = $("scene");
+  const TAU = Math.PI * 2, rand = Math.random;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const fr = (v) => v - Math.floor(v);
+  const hash = (i, c) => fr(Math.sin(i * 12.9898 + c * 78.233) * 43758.5453);
+  $("frase").textContent = FRASE;
+
+  // ---------- Nubes: textura de ruido que se repite a lo ancho ----------
+  function makeClouds(cw, ch) {
+    const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+    const g = c.getContext("2d"), img = g.createImageData(cw, ch), d = img.data;
+    const oct = [[4, 2, 0.5], [8, 4, 0.28], [16, 8, 0.15], [32, 16, 0.07]];
+    const grids = oct.map(([gw, gh]) => Float32Array.from({ length: gw * (gh + 1) }, () => rand()));
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      let n = 0;
+      for (let k = 0; k < 4; k++) {
+        const [gw, gh, amp] = oct[k], a = grids[k];
+        const u = (x / cw) * gw, v = (y / ch) * gh, x0 = Math.floor(u), y0 = Math.floor(v);
+        const fx = smooth(0, 1, u - x0), fy = smooth(0, 1, v - y0), xa = x0 % gw, xb = (x0 + 1) % gw;
+        n += amp * ((a[y0 * gw + xa] * (1 - fx) + a[y0 * gw + xb] * fx) * (1 - fy) + (a[(y0 + 1) * gw + xa] * (1 - fx) + a[(y0 + 1) * gw + xb] * fx) * fy);
+      }
+      const dens = smooth(0.4, 0.7, n), i = (y * cw + x) * 4;
+      d[i] = 14 + dens * 120; d[i + 1] = 32 + dens * 148; d[i + 2] = 110 + dens * 145; d[i + 3] = 255 * (0.18 + 0.82 * dens);
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  }
+  const cloudTex = makeClouds(512, 128);
+
+  // ---------- Silueta de pinos en el horizonte ----------
+  function makePines(w, h) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d"); g.fillStyle = "#030715";
+    for (let x = -10; x < w + 10;) {
+      const tw = 8 + rand() * 18, th = h * (0.35 + rand() * 0.65), tiers = 4;
+      g.beginPath(); g.moveTo(x + tw / 2, h - th);
+      for (let k = 1; k <= tiers; k++) { const yy = h - th + (th * k) / tiers, ww = (tw / 2) * (k / tiers); g.lineTo(x + tw / 2 + ww, yy - 1); g.lineTo(x + tw / 2 + ww * 0.55, yy - 1); }
+      for (let k = tiers; k >= 1; k--) { const yy = h - th + (th * k) / tiers, ww = (tw / 2) * (k / tiers); g.lineTo(x + tw / 2 - ww * 0.55, yy - 1); g.lineTo(x + tw / 2 - ww, yy - 1); }
+      g.closePath(); g.fill(); x += tw * (0.45 + rand() * 0.5);
+    }
+    g.fillRect(0, h - 3, w, 3);
+    return c;
+  }
+  const pineTex = makePines(1024, 70);
+
+  // ---------- Margaritas: sprites ya dibujados (blancas y azules) ----------
+  function makeDaisy(blue, seed) {
+    const S = 128, c = document.createElement("canvas"); c.width = c.height = S;
+    const g = c.getContext("2d"); g.translate(S / 2, S / 2); g.rotate(seed * 0.7);
+    const n = 12 + (seed % 4), base = blue ? "#7f9fff" : "#f2f7ff", edge = blue ? "#4f6fe0" : "#9db4e6", tip = blue ? "#b9ccff" : "#ffffff";
+    for (let ring = 0; ring < 2; ring++) {
+      for (let k = 0; k < n; k++) {
+        g.save(); g.rotate((k / n) * TAU + ring * (Math.PI / n));
+        const len = ring ? 27 : 33, wid = ring ? 8 : 9.5;
+        const gr = g.createLinearGradient(0, -8, 0, -8 - len * 1.6);
+        gr.addColorStop(0, edge); gr.addColorStop(0.35, base); gr.addColorStop(1, tip);
+        g.fillStyle = gr; g.globalAlpha = ring ? 0.9 : 1;
+        g.beginPath(); g.ellipse(0, -10 - len * 0.7, wid, len * 0.82, 0, 0, TAU); g.fill();
+        g.strokeStyle = blue ? "rgba(40,60,170,.35)" : "rgba(110,140,210,.4)"; g.lineWidth = 1; g.beginPath(); g.moveTo(0, -14); g.lineTo(0, -14 - len * 1.1); g.stroke();
+        g.restore();
+      }
+    }
+    g.globalAlpha = 1;
+    const cg = g.createRadialGradient(0, -1, 0, 0, 0, 15);
+    cg.addColorStop(0, "#fff7a8"); cg.addColorStop(0.55, "#ffd22e"); cg.addColorStop(1, "#d98a0c");
+    g.fillStyle = cg; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.fill();
+    g.fillStyle = "rgba(160,90,0,.45)"; for (let i = 0; i < 14; i++) { const a = rand() * TAU, r = rand() * 11; g.fillRect(Math.cos(a) * r, Math.sin(a) * r, 1.6, 1.6); }
+    return c;
+  }
+  const daisySprites = [];
+  for (let i = 0; i < 9; i++) daisySprites.push(makeDaisy(false, i));
+  for (let i = 0; i < 5; i++) daisySprites.push(makeDaisy(true, i + 3));
+
+  const glowSprite = (() => {
+    const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, "rgba(235,255,150,1)"); gr.addColorStop(0.25, "rgba(170,255,90,.55)"); gr.addColorStop(1, "rgba(120,255,60,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+  })();
+
+  // ---------- Mundo: el campo viene hacia la cámara ----------
+  const ZMIN = 1.0, ZMAX = 46, RANGE = ZMAX - ZMIN;
+  const NFLY = 16, NSTAR = 130;
+  const ZNEAR = 15;                                   // el primer plano es un campo aparte, más denso
+  const mkDaisies = (n, zmax, i0) => Array.from({ length: n }, (_, i) => ({ zmax, zr: zmax - ZMIN, z0: rand() * (zmax - ZMIN), hh: 0.1 + rand() * 0.28, sz: 0.09 + rand() * 0.07, sp: rand() < 0.28 ? 9 + ((rand() * 5) | 0) : (rand() * 9) | 0, i: i + i0 }))
+    .sort((a, b) => a.z0 - b.z0);
+  const daisyGroups = [mkDaisies(1300, ZMAX, 0), mkDaisies(380, ZNEAR, 3000)];
+  const mkBlades = (n, zmax, i0) => Array.from({ length: n }, (_, i) => ({ zmax, zr: zmax - ZMIN, z0: rand() * (zmax - ZMIN), h: 0.18 + rand() * 0.62, lean: (rand() - 0.5) * 0.25, tone: (rand() * 4) | 0, i: i + i0 }));
+  const bladeList = [...mkBlades(2600, ZMAX, 5000), ...mkBlades(2200, ZNEAR, 20000)];
+  const flies = Array.from({ length: NFLY }, (_, i) => ({ z0: rand() * 22, x: (rand() - 0.5) * 10, y: 0.2 + rand() * 0.9, ph: rand() * TAU, i: i + 9000 }));
+  const stars = Array.from({ length: NSTAR }, () => ({ x: rand(), y: Math.pow(rand(), 1.4), p: rand() * TAU, r: 0.5 + rand() * 1.1 }));
+  const TONES = ["#1f6f43", "#2f9b5b", "#43b873", "#8fe3a8"];
+  const BAND_W = [3.4, 1.9, 1.1, 0.7], BAND_A = [1, 0.95, 0.8, 0.55];
+  let shoot = { t0: 4, x: 0, y: 0, dx: 0, dy: 0, len: 0 };
+
+  // ---------- Letras sobre la imagen (efecto "ascii") ----------
+  const RAMP = " .,:;ilrxzoXW#@";
+  const asc = { cw: 9, ch: 15, cols: 0, rows: 0, sample: document.createElement("canvas"), layer: document.createElement("canvas"), cache: new Map(), count: 0 };
+  const sctx = asc.sample.getContext("2d", { willReadFrequently: true }), lctx = asc.layer.getContext("2d");
+  function glyph(ci, r, g, b, cwD, chD) {
+    const q = (v) => Math.min(3, (Math.min(255, v * 1.35 + 28)) >> 6);
+    const key = ci * 64 + q(r) * 16 + q(g) * 4 + q(b);
+    let s = asc.cache.get(key);
+    if (!s) {
+      s = document.createElement("canvas"); s.width = Math.ceil(cwD); s.height = Math.ceil(chD);
+      const x = s.getContext("2d"); x.font = `${Math.round(chD * 0.92)}px ui-monospace, Consolas, monospace`; x.textAlign = "center"; x.textBaseline = "alphabetic";
+      x.fillStyle = `rgb(${q(r) * 85},${q(g) * 85},${q(b) * 85})`; x.fillText(RAMP[ci], cwD / 2, chD * 0.8);
+      asc.cache.set(key, s);
+    }
+    return s;
+  }
+  function updateLetters(dpr) {
+    const cwD = asc.cw * dpr, chD = asc.ch * dpr;
+    if (asc.layer.width !== view.width || asc.layer.height !== view.height) { asc.layer.width = view.width; asc.layer.height = view.height; asc.cache.clear(); }
+    asc.cols = Math.floor(view.width / cwD); asc.rows = Math.floor(view.height / chD);
+    asc.sample.width = asc.cols; asc.sample.height = asc.rows;
+    sctx.imageSmoothingEnabled = true; sctx.drawImage(view, 0, 0, asc.cols, asc.rows);
+    const d = sctx.getImageData(0, 0, asc.cols, asc.rows).data;
+    lctx.clearRect(0, 0, asc.layer.width, asc.layer.height);
+    let n = 0;
+    for (let y = 0; y < asc.rows; y++) for (let x = 0; x < asc.cols; x++) {
+      const i = (y * asc.cols + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2];
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum < 0.1) continue;
+      const ci = clamp(Math.floor(lum * 1.25 * (RAMP.length - 1)), 1, RAMP.length - 1);
+      lctx.drawImage(glyph(ci, r, g, b, cwD, chD), x * cwD, y * chD); n++;
+    }
+    asc.count = n;
+  }
+
+  // ---------- Tamaño ----------
+  let W = 0, H = 0, dpr = 1, yh = 0, F = 1, gGround = null, gSky = null;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = sceneEl.clientWidth; H = sceneEl.clientHeight;
+    view.width = Math.round(W * dpr); view.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    yh = H * 0.46; F = (H - yh) * 1.05;
+    gSky = ctx.createLinearGradient(0, 0, 0, yh);
+    gSky.addColorStop(0, "#040b36"); gSky.addColorStop(0.55, "#12308f"); gSky.addColorStop(1, "#3a72e0");
+    gGround = ctx.createLinearGradient(0, yh, 0, H);
+    gGround.addColorStop(0, "#2a7d78"); gGround.addColorStop(0.18, "#0f5640"); gGround.addColorStop(1, "#04210f");
+    asc.layer.width = 0;
+  }
+
+  // ---------- Dibujo ----------
+  let started = false, t0 = performance.now(), last = performance.now(), ph = 0, frameNo = 0;
+  let nDaisyVis = 0, nFlyVis = 0;
+
+  function drawSky(t) {
+    ctx.fillStyle = gSky; ctx.fillRect(0, 0, W, yh);
+    for (const s of stars) {
+      ctx.globalAlpha = (0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.6 + s.p))) * (1 - s.y * 0.8);
+      ctx.fillStyle = "#fff"; ctx.fillRect(s.x * W, s.y * yh * 0.85, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+    // luna
+    const mx = W * (0.6 + 0.012 * Math.sin(t * 0.05)), my = yh * (0.4 - 0.02 * Math.sin(t * 0.04)), mr = yh * 0.075;
+    const gl = ctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 7);
+    gl.addColorStop(0, "rgba(190,215,255,.65)"); gl.addColorStop(0.25, "rgba(110,160,255,.25)"); gl.addColorStop(1, "rgba(60,110,255,0)");
+    ctx.fillStyle = gl; ctx.fillRect(0, 0, W, yh);
+    ctx.fillStyle = "#fffbe6"; ctx.shadowColor = "rgba(230,240,255,.95)"; ctx.shadowBlur = mr * 1.2;
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill(); ctx.shadowBlur = 0;
+    // estrella fugaz
+    const sa = t - shoot.t0;
+    if (sa > 0 && sa < 0.9) {
+      const k = sa / 0.9, hx = shoot.x + shoot.dx * k, hy = shoot.y + shoot.dy * k;
+      const tg = ctx.createLinearGradient(hx, hy, hx - shoot.dx * 0.22, hy - shoot.dy * 0.22);
+      tg.addColorStop(0, `rgba(255,255,255,${1 - k})`); tg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.strokeStyle = tg; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - shoot.dx * 0.22, hy - shoot.dy * 0.22); ctx.stroke();
+    } else if (sa >= 0.9) {
+      shoot = { t0: t + 6 + rand() * 7, x: W * (0.05 + rand() * 0.4), y: yh * (0.05 + rand() * 0.3), dx: W * (0.25 + rand() * 0.15), dy: yh * (0.12 + rand() * 0.1) };
+    }
+    // nubes (dos capas, a distinta velocidad)
+    for (let L = 0; L < 2; L++) {
+      const cwid = W * (L ? 1.9 : 1.5), off = ((t * (L ? 5 : 11)) % cwid), ch = yh * (L ? 0.78 : 0.95);
+      ctx.globalAlpha = L ? 0.6 : 0.9;
+      for (let x = -off; x < W; x += cwid) ctx.drawImage(cloudTex, x, L ? yh * 0.12 : 0, cwid, ch);
+    }
+    ctx.globalAlpha = 1;
+    const hz = ctx.createLinearGradient(0, yh * 0.55, 0, yh);
+    hz.addColorStop(0, "rgba(70,120,230,0)"); hz.addColorStop(1, "rgba(90,140,240,.55)");
+    ctx.fillStyle = hz; ctx.fillRect(0, yh * 0.55, W, yh * 0.45);
+    // pinos
+    const ph2 = yh * 0.1, pw = pineTex.width * (ph2 / pineTex.height), po = (t * 1.5) % pw;
+    for (let x = -po; x < W; x += pw) ctx.drawImage(pineTex, x, yh - ph2 + 1, pw, ph2);
+  }
+
+  function drawField(t) {
+    ctx.fillStyle = gGround; ctx.fillRect(0, yh, W, H - yh);
+    const mist = ctx.createLinearGradient(0, yh, 0, yh + (H - yh) * 0.2);
+    mist.addColorStop(0, "rgba(90,150,240,.4)"); mist.addColorStop(1, "rgba(90,150,240,0)");
+    ctx.fillStyle = mist; ctx.fillRect(0, yh, W, (H - yh) * 0.2);
+
+    const HWK = W / 2 / F;
+    const gust = (z) => Math.sin(t * 0.9 + z * 0.25) * 0.5 + Math.sin(t * 2.3 + z * 0.6) * 0.25;
+    const wUnit = H / 500;
+
+    // pasto: 4 franjas de distancia x 4 tonos, un trazo por grupo
+    const paths = Array.from({ length: 16 }, () => new Path2D());
+    for (let i = 0; i < bladeList.length; i++) {
+      const b = bladeList[i], zz = ZMIN + (((b.z0 - ph) % b.zr) + b.zr) % b.zr;
+      const cyc = Math.floor((ph - b.z0) / b.zr);
+      const x = (hash(b.i, cyc) * 2 - 1) * HWK * b.zmax * (b.zmax > 20 ? 0.6 : 0.95);
+      const k = F / zz, sx = W / 2 + x * k, sy = yh + k;
+      if (sx < -40 || sx > W + 40 || sy > H + 60) continue;
+      const band = zz < 1.8 ? 0 : zz < 3.6 ? 1 : zz < 10 ? 2 : 3;
+      const sway = (Math.sin(t * 1.7 + x * 0.8 + zz * 0.3) * 0.07 + gust(zz) * 0.05 + b.lean) * b.h * k;
+      const tx = sx + sway, ty = sy - b.h * k;
+      const p = paths[band * 4 + b.tone];
+      p.moveTo(sx, sy); p.quadraticCurveTo(sx + sway * 0.25, (sy + ty) / 2, tx, ty);
+    }
+    const strokeBand = (band) => {
+      ctx.lineWidth = BAND_W[band] * wUnit; ctx.globalAlpha = BAND_A[band];
+      for (let tn = 0; tn < 4; tn++) { ctx.strokeStyle = TONES[tn]; ctx.stroke(paths[band * 4 + tn]); }
+    };
+    ctx.lineCap = "round";
+    strokeBand(3); strokeBand(2);
+
+    // margaritas: de lejos a cerca
+    nDaisyVis = 0;
+    const drawDaisy = (d) => {
+      const zz = ZMIN + (((d.z0 - ph) % d.zr) + d.zr) % d.zr;
+      const cyc = Math.floor((ph - d.z0) / d.zr);
+      const x = (hash(d.i, cyc) * 2 - 1) * HWK * d.zmax * (d.zmax > 20 ? 0.6 : 0.95), k = F / zz;
+      const r = d.sz * k;
+      const sx = W / 2 + x * k + Math.sin(t * 1.3 + x * 0.6 + zz * 0.3) * 0.12 * r, sy = yh + (1 - d.hh) * k - 0.35 * r;
+      if (sx < -r || sx > W + r || sy > H + r || r < 0.8) return;
+      const sq = 0.28 + 0.62 * smooth(24, 1.5, zz);
+      ctx.globalAlpha = smooth(ZMAX, ZMAX - 7, zz) * (0.55 + 0.45 * smooth(40, 8, zz));
+      ctx.drawImage(daisySprites[d.sp], sx - r, sy - r * sq, r * 2, r * 2 * sq);
+      nDaisyVis++;
+    };
+    for (const arr of daisyGroups) {
+      const zr = arr[0].zr; let m = 0; while (m < arr.length && arr[m].z0 < ph % zr) m++;
+      for (let i = m - 1; i >= 0; i--) drawDaisy(arr[i]);
+      for (let i = arr.length - 1; i >= m; i--) drawDaisy(arr[i]);
+    }
+    ctx.globalAlpha = 1;
+
+    // luciérnagas
+    nFlyVis = 0;
+    ctx.globalCompositeOperation = "lighter";
+    for (const f of flies) {
+      const zz = 2 + (((f.z0 - ph * 0.8) % 22) + 22) % 22;
+      const cyc = Math.floor((ph * 0.8 - f.z0) / 22);
+      const x = (hash(f.i, cyc) * 2 - 1) * (W / 2 / F) * 22 * 0.7 + Math.sin(t * 0.6 + f.ph) * 0.8;
+      const y = f.y + Math.sin(t * 0.9 + f.ph * 2) * 0.18, k = F / zz;
+      const sx = W / 2 + x * k, sy = yh + (1 - y) * k;
+      if (sx < -20 || sx > W + 20 || sy > H + 20) continue;
+      const blink = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.1 + f.ph * 3)), gr = (0.16 * k + 4) * wUnit;
+      ctx.globalAlpha = blink * smooth(24, 18, zz); ctx.drawImage(glowSprite, sx - gr, sy - gr, gr * 2, gr * 2); nFlyVis++;
+    }
+    ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+
+    strokeBand(1); strokeBand(0);
+    ctx.globalAlpha = 1;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; frameNo++;
+    const t = (now - t0) / 1000;
+    ph += dt * 1.15 * VELOCIDAD * (0.5 + 0.5 * smooth(0, 5, t));
+
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    drawSky(t); drawField(t);
+
+    // viñeta suave
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, "rgba(0,0,10,0)"); vg.addColorStop(1, "rgba(0,0,10,.45)");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+    if (LETRAS) {
+      if (frameNo % 4 === 0 || !asc.layer.width) updateLetters(dpr);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.34; ctx.drawImage(asc.layer, 0, 0); ctx.restore();
+    }
+    const fade = 1 - smooth(0, 1.6, t);
+    if (started && fade > 0) { ctx.globalAlpha = 1; ctx.fillStyle = `rgba(0,0,0,${fade})`; ctx.fillRect(0, 0, W, H); }
+
+    $("frase").classList.toggle("show", started && t > 6);
+    if (frameNo % 15 === 0) updateHud(t);
+  }
+
+  // ---------- Letras de estado ----------
+  function updateHud(t) {
+    const mm = String(Math.floor(t / 60)).padStart(2, "0"), ss = String(Math.floor(t % 60)).padStart(2, "0");
+    $("hudR").textContent = `● t ${mm}:${ss}`;
+    $("hudL").innerHTML = `margaritas <b>${nDaisyVis}</b> &nbsp; luciérnagas <b>${nFlyVis}</b> &nbsp; letras <b>${LETRAS ? asc.count.toLocaleString("es") : 0}</b>`;
+  }
+  // ---------- Música ----------
+  let audio = null, muted = false;
+  const soundBtn = $("sound");
+  // Los celulares solo dejan sonar la música si el primer "play" nace de un toque del usuario.
+  // Por eso el juego llama a esto con el primer toque; así luego suena sola al ganar.
+  function prepareMusic() {
+    if (audio || !MUSICA) return;
+    audio = new Audio(MUSICA); audio.loop = true; audio.volume = VOLUMEN; audio.preload = "auto"; audio.muted = true;
+    const pr = audio.play();
+    if (pr && pr.then) pr.then(() => { audio.pause(); audio.currentTime = 0; audio.muted = muted; }).catch(() => { audio.muted = muted; });
+  }
+  function startMusic() {
+    if (!MUSICA) return;
+    if (!audio) { audio = new Audio(MUSICA); audio.loop = true; audio.volume = VOLUMEN; }
+    audio.muted = muted; audio.currentTime = 0;
+    const pr = audio.play(); if (pr && pr.catch) pr.catch(() => {});
+    soundBtn.hidden = false;
+  }
+  const toggleMute = () => { muted = !muted; if (audio) audio.muted = muted; soundBtn.textContent = muted ? "🔇" : "🔊"; };
+  soundBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleMute(); });
+
+  // ---------- Interacción ----------
+  function begin() {
+    if (started) return;
+    started = true; t0 = last = performance.now();
+    document.title = "Pradera de margaritas";
+    resize();
+    requestAnimationFrame(frame);
+    startMusic();
+  }
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (!started) return;   // mientras se juega, las teclas no hacen nada
+    if (k === "r" && started) { t0 = performance.now(); if (audio) audio.currentTime = 0; }
+    if (k === "m") toggleMute();
+    if (k === "s") { const a = document.createElement("a"); a.download = "pradera.png"; a.href = view.toDataURL("image/png"); a.click(); }
+  });
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+
+  resize();
+  window.abrirPradera = begin;          // el juego la llama al llegar a la meta
+  window.prepararMusica = prepareMusic; // y esta con el primer toque
+})();
+  </script>
+
+  <script>
+/* ===================== JUEGO DE PUNTERIA =====================
+ * Al llegar a META puntos se abre la pradera de margaritas (más abajo). */
+(() => {
+"use strict";
+const META = 100, VIDA = 2400, MAX_OBJ = 4;
+
+const $ = s => document.querySelector(s);
+const arena = $('#arena'), intro = $('#intro');
+let score, hits, shots, running, timer, ac;
+$('#meta-t').textContent = META;
+
+function beep(f, d = .12, t = 'square', v = .04, f2){
+  try{
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
+    o.type = t; o.frequency.setValueAtTime(f, n); if(f2) o.frequency.exponentialRampToValueAtTime(f2, n + d);
+    g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(n + d);
+  }catch(e){}
+}
+
+function hud(){
+  $('#sc').textContent = score; $('#ht').textContent = hits;
+  $('#ac').textContent = shots ? Math.round(hits / shots * 100) + '%' : '—';
+  const p = Math.min(100, score / META * 100);
+  $('#pf').style.width = p + '%'; $('#pb').setAttribute('aria-valuenow', Math.round(p));
+}
+
+function reset(){
+  score = hits = shots = 0; running = false; clearInterval(timer);
+  arena.querySelectorAll('.target,.spark,.plus,.ping').forEach(e => e.remove()); hud();
+}
+
+function start(){
+  if (window.prepararMusica) window.prepararMusica();   // desbloquea la música con el primer toque
+  reset(); running = true; intro.style.display = 'none'; beep(520, .15, 'square', .04, 880);
+  spawn(); let n = 0;
+  timer = setInterval(() => { n++; if(arena.querySelectorAll('.target:not(.hit)').length < MAX_OBJ) spawn(); }, 720);
+}
+
+function spawn(){
+  const r = arena.getBoundingClientRect(), s = Math.round(Math.max(46, Math.min(72, r.width * .11)) * (.85 + Math.random() * .4));
+  const t = document.createElement('button'), gold = Math.random() < .16;
+  t.className = 'target' + (gold ? ' gold' : ''); t.setAttribute('aria-label', 'Objetivo');
+  t.style.cssText = `--s:${s}px;--d:${VIDA - 350}ms;width:${s}px;height:${s}px;left:${Math.random() * (r.width - s - 10) + 5}px;top:${Math.random() * (r.height - s - 10) + 5}px`;
+  t.dataset.pts = gold ? 20 : 10;
+  arena.appendChild(t); setTimeout(() => t.remove(), VIDA);
+}
+
+arena.addEventListener('pointerdown', e => {
+  if(!running) return;
+  const b = arena.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, t = e.target.closest('.target');
+  shots++;
+  if(t && !t.classList.contains('hit')){
+    t.classList.add('hit'); const pts = +t.dataset.pts; score += pts; hits++;
+    fx(x, y, pts); beep(pts > 10 ? 988 : 660, .14, 'square', .04, pts > 10 ? 1568 : 990); setTimeout(() => t.remove(), 160);
+    hud(); if(score >= META) win();
+  }else{
+    const p = document.createElement('div'); p.className = 'ping'; p.style.left = x + 'px'; p.style.top = y + 'px';
+    arena.appendChild(p); setTimeout(() => p.remove(), 450); beep(160, .08, 'triangle', .05); hud();
+  }
+});
+
+function fx(x, y, pts){
+  for(let i = 0; i < 9; i++){
+    const s = document.createElement('span'), a = Math.PI * 2 * i / 9 + Math.random() * .5, d = 36 + Math.random() * 40;
+    s.className = 'spark'; s.textContent = i % 3 ? '♥' : '✦'; s.style.cssText = `left:${x}px;top:${y}px;font-size:${12 + Math.random() * 10}px;--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px;color:${i % 2 ? 'var(--red)' : 'var(--rose)'}`;
+    arena.appendChild(s); setTimeout(() => s.remove(), 800);
+  }
+  const p = document.createElement('div'); p.className = 'plus'; p.textContent = '+' + pts; p.style.left = x - 14 + 'px'; p.style.top = y - 22 + 'px';
+  arena.appendChild(p); setTimeout(() => p.remove(), 800);
+}
+
+/* ===== Victoria y confeti ===== */
+const cv = $('#cf'), cx = cv.getContext('2d'); let parts = [], raf;
+function confetti(ms){
+  cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; cx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const cols = ['#c4263b', '#e8708f', '#f7c6d2', '#fff3e4', '#e5a826'], end = performance.now() + ms; parts = [];
+  for(let i = 0; i < 150; i++) parts.push({x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: cols[i % 5], h: i % 4 === 0, s: 8 + Math.random() * 10});
+  cancelAnimationFrame(raf);
+  (function f(now){
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    parts.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vx += Math.sin(p.y / 40) * .03;
+      cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.c;
+      if(p.h){ cx.font = p.s * 1.6 + 'px serif'; cx.fillText('♥', 0, 0) } else cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore(); });
+    parts = parts.filter(p => p.y < innerHeight + 30);
+    if(now < end && parts.length) raf = requestAnimationFrame(f); else cx.clearRect(0, 0, innerWidth, innerHeight);
+  })(performance.now());
+}
+
+function win(){
+  running = false; clearInterval(timer);
+  arena.querySelectorAll('.target').forEach(e => e.remove());
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .25, 'triangle', .07), i * 130));
+  $('#win').classList.add('on'); confetti(5200);
+  setTimeout(() => { $('#win').classList.remove('on'); irAPradera(); }, 3600);
+}
+
+/* ===== Del juego a la pradera ===== */
+function irAPradera(){
+  $('#game').classList.add('out');                                  // el juego se desvanece
+  if (window.abrirPradera) window.abrirPradera();                   // empieza la pradera y la música
+  setTimeout(() => { $('#game').style.display = 'none'; }, 1300);
+}
+
+$('#go').addEventListener('click', start);
+reset();
+})();
+  </script>
+</body>
+</html>
